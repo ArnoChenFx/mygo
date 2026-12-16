@@ -1443,9 +1443,22 @@ func (shell) OpenExternal(url string) error {
 	OpenedExternal = append(OpenedExternal, url)
 	return nil
 }
-func (shell) OpenPath(string) error   { return nil }
-func (shell) ShowItemInFolder(string) {}
-func (shell) Beep()                   {}
+func (shell) OpenPath(string) error { return nil }
+func (shell) Beep()                 {}
+
+// Revealed records requests to select an item in the file manager.
+// RevealError is the error the file manager reports. Main thread only.
+var Revealed []string
+var RevealError error
+
+func (shell) ShowItemInFolder(path string) {
+	Revealed = append(Revealed, path)
+}
+
+func (s shell) RevealItem(path string, done func(error)) {
+	s.ShowItemInFolder(path)
+	done(RevealError)
+}
 
 // Trashed are the paths TrashItem was given.
 var Trashed []string
@@ -1469,11 +1482,25 @@ func (shell) PreviewItem(path string) error {
 	return nil
 }
 
-// Opened are the paths OpenApplication was given.
-var Opened []string
+// Launches records both desktop activation and requests for a new process.
+// Main thread only.
+var Launches []Launch
+
+type Launch struct {
+	Path       string
+	Options    platform.LaunchOptions
+	NewProcess bool
+}
 
 func (shell) OpenApplication(path string) error {
-	Opened = append(Opened, path)
+	Launches = append(Launches, Launch{Path: path})
+	return nil
+}
+
+func (shell) LaunchExecutable(path string, options platform.LaunchOptions) error {
+	options.Args = slices.Clone(options.Args)
+	options.Env = slices.Clone(options.Env)
+	Launches = append(Launches, Launch{Path: path, Options: options, NewProcess: true})
 	return nil
 }
 

@@ -39,6 +39,11 @@ import (
 var fb *fake.Backend
 
 func TestMain(m *testing.M) {
+	if len(os.Args) >= 3 && os.Args[1] == "--mygo-launch-helper" {
+		// Report the child's environment before the tests change it.
+		launchHelper(os.Args[2])
+		return
+	}
 	// The single instance tests keep their sockets and locks out of the
 	// user's runtime folder, in one that helper processes inherit.
 	var runtimeDir string
@@ -2484,12 +2489,15 @@ var needsAppCalls = []struct {
 	{"Shell.OpenExternal", func() { Shell.OpenExternal("https://example.com") }},
 	{"Shell.OpenPath", func() { Shell.OpenPath("/") }},
 	{"Shell.ShowItemInFolder", func() { Shell.ShowItemInFolder("/") }},
+	{"Shell.RevealItem", func() { Shell.RevealItem("/") }},
 	{"Shell.TrashItem", func() { Shell.TrashItem("/nonexistent") }},
 	{"Shell.Beep", func() { Shell.Beep() }},
 	{"Shell.FileIcon", func() { Shell.FileIcon("/", 16) }},
 	{"Shell.TypeIcon", func() { Shell.TypeIcon("pdf", 16) }},
 	{"Shell.InstalledApps", func() { Shell.InstalledApps() }},
 	{"Shell.LaunchApp", func() { Shell.LaunchApp(InstalledApp{Path: "/"}) }},
+	{"Shell.LaunchAppWithOptions", func() { Shell.LaunchAppWithOptions(InstalledApp{Path: "/"}, LaunchOptions{}) }},
+	{"Shell.LaunchExecutable", func() { Shell.LaunchExecutable("/", LaunchOptions{}) }},
 	{"Clipboard.ReadText", func() { Clipboard.ReadText() }},
 	{"Clipboard.WriteText", func() { Clipboard.WriteText("x") }},
 	{"Clipboard.ReadHTML", func() { Clipboard.ReadHTML() }},
@@ -2550,9 +2558,9 @@ func TestEndSession(t *testing.T) {
 		t.Fatal(err)
 	}
 	for mode, want := range map[string]string{
-		"fresh": "before true\nclose\nwill true\nquit\nended\n",
+		"fresh": "before true\nclose true\nwill true\nquit\nended\n",
 		// The quit ran the sequence; its loop had not stopped yet.
-		"quit": "before false\nclose\nwill false\nquit\nended\n",
+		"quit": "before false\nclose true\nwill false\nquit\nended\n",
 	} {
 		cmd := exec.Command(exe, "-test.run=^$")
 		cmd.Env = append(os.Environ(), "MYGO_TEST_END_SESSION="+mode)
@@ -2586,7 +2594,7 @@ func endSession(mode string) {
 	App.WhenReady(func() {
 		w := NewWindow(WindowOptions{})
 		w.OnClose(func(e *CloseEvent) {
-			fmt.Println("close")
+			fmt.Println("close", e.Quitting)
 			if mode == "fresh" {
 				e.PreventDefault()
 			}

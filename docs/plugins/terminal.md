@@ -247,6 +247,9 @@ term, err := terminal.New(terminal.Options{
   `RightClickIgnore`. Copying lets go of the selection. A program that
   takes the mouse still gets the click, unless Shift is held.
   `SetRightClick` changes the action in a running terminal.
+  `EditMenu` adds the context menu's Copy, Paste and Select All to a
+  menu of the app's outside the terminal, as a tab's menu:
+  `tab.Menu(term.EditMenu)`. Paste is disabled once the program ended.
 - `MiddleClickPaste` pastes the clipboard on a middle-button press and
   clears the selection. It follows the same path as the paste keys, with
   `OnPaste` first and bracketed paste when the program requests it.
@@ -343,6 +346,20 @@ term, err := terminal.New(terminal.Options{
   on the terminal's reader goroutine or within `Feed`, and holds up the
   output that follows while it runs. When one chunk contains several
   reports, it observes the final directory.
+- `ShellStatus()` reports the shell's most recent activity and command
+  result from OSC 133. Set `OnShellStatus` to observe the markers of any
+  shell that writes them, as fish does by itself; `ShellIntegration`
+  makes a local zsh write them, and alone observes only that zsh or a
+  `Conn`. `ShellUnknown` is the initial phase,
+  `ShellIdle` indicates a prompt or a completed command, and
+  `ShellRunning` indicates a command start. `HasExitCode` tells whether
+  the result includes a code, including zero for success. A terminal
+  tab can use the status to show activity and failures. `OnShellStatus`
+  reports the final status of each chunk if it changed. It runs after
+  parsing on the reader goroutine or within `Feed`. Use `Done` or
+  `OnExit` to tell when the whole session ends. A terminal that a
+  [mirror](#a-servers-terminal-shown-elsewhere) draws gets the markers of the
+  drawing, not the shell's: send it the status of the server's terminal.
 - `OpenLink` takes the links Command+click opens, on the main thread,
   and with it file paths printed as text too (`/abs/path`, `~/notes.md`,
   `./a.go`, `src/app.go:12:3`, `main.go:250`, `app.ts(12,3)`,
