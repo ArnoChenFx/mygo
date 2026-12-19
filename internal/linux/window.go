@@ -1498,7 +1498,7 @@ func (w *window) checkDragStart(x, y float64, state uint32) bool {
 	if w.layer {
 		// The compositor moves toplevels only: a layer surface follows the
 		// pointer itself.
-		w.layerMove = &layerMove{edge: -1, start: w.layerBounds()}
+		w.startLayerMove(-1)
 		return w.moveLayer(x, y, state)
 	}
 	w.beginMove()
@@ -1651,8 +1651,10 @@ func (w *window) undecorated() bool { return w.opts.Frameless || w.hiddenTitleBa
 //   - Overlays on a layer surface (initOverlay), which the compositor puts
 //     without them too, and resizes through no edges of GTK's: the page's
 //     edges resize them (moveLayer).
-//   - A hidden title bar where a tiling compositor decorates windows
-//     itself (Hyprland, Sway): it keeps what the compositor draws.
+//   - A hidden title bar where the compositor prefers server-side
+//     decorations (Hyprland, Sway, xfwl4, labwc): it keeps what the
+//     compositor draws, decided before GTK's first window hears whether
+//     the compositor tiles or stacks windows (compositorTiles).
 //   - X11, where Mutter puts its shadow around opaque undecorated windows
 //     as it composites, and where a window that decorates itself has its
 //     shadow inside its X window, which Bounds, SetBounds and the frame
@@ -1841,7 +1843,7 @@ func (w *window) edgeEvent(event ptr, typ int32) bool {
 		case w.press.button != 1:
 		case w.layer:
 			// As a move: the compositor resizes toplevels only.
-			w.layerMove = &layerMove{edge: edge, start: w.layerBounds()}
+			w.startLayerMove(edge)
 		default:
 			if s := w.gdkSurface(); s != 0 {
 				gdkToplevelBeginResize(s, edge, w.press.device, int32(w.press.button), sx, sy, w.press.time)
@@ -1918,6 +1920,7 @@ func initWindowCallbacks() {
 			connectAfter(s, "layout", cbSurfaceLayout, data)
 			connect(s, "notify::state", cbToplevelState, data)
 			connectAfter(s, "compute-size", cbComputeSize, data)
+			w.watchCapabilities(s)
 		}
 		if s := w.gdkSurface(); s != 0 && (w.surface != nil || w.web != 0) {
 			connect(s, "notify::scale", cbSurfaceScale, data)
