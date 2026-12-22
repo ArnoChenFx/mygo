@@ -497,8 +497,8 @@ func (w *window) syncEmbeddedShown() {
 	}
 }
 
-// ContentSize returns the pixel size of an embedded swap chain content, or
-// (0, 0) for non-foreign views or non-swapchain content.
+// ContentSize returns the size in pixels of the app's content it shows
+// when that is a swap chain, or 0, 0 (platform.ContentSizeWebView).
 func (w *window) ContentSize() (int32, int32) {
 	if !w.foreign {
 		return 0, 0

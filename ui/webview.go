@@ -112,7 +112,8 @@ type PlatformView interface {
 	// IDCompositionVisual::SetContent takes: an IDXGISwapChain1 made with
 	// CreateSwapChainForComposition, which is scaled to the element, or an
 	// IDCompositionSurface), which the window holds a reference to while
-	// it shows it; the app draws it.
+	// it shows it; the app draws it. A swap chain the app resizes is
+	// scaled again in the next frame, which Element.Repaint asks for.
 	NativeView() uintptr
 }
 
@@ -336,12 +337,6 @@ func (e *engine) holeRadii(id nodeID, r Rect, scale float32) [4]float32 {
 	return radii
 }
 
-// contentSizer is implemented by embedded platform views whose backing
-// surface (such as an IDXGISwapChain1) can resize asynchronously after layout.
-type contentSizer interface {
-	ContentSize() (int32, int32)
-}
-
 // place tells the window where the frame shows its web views, in the
 // order they paint, unless it is where the last frame showed them. Only
 // frames that moved boxes make the placements again.
@@ -359,7 +354,7 @@ func (w *webViews) place() {
 				w.dirty = true
 				break
 			}
-			if cs, ok := n.(contentSizer); ok {
+			if cs, ok := n.(platform.ContentSizeWebView); ok {
 				if cw, ch := cs.ContentSize(); cw != we.contentW || ch != we.contentH {
 					w.dirty = true
 					break
@@ -397,7 +392,7 @@ func (w *webViews) place() {
 		if n == nil {
 			continue
 		}
-		if cs, ok := n.(contentSizer); ok {
+		if cs, ok := n.(platform.ContentSizeWebView); ok {
 			if cw, ch := cs.ContentSize(); cw != we.contentW || ch != we.contentH {
 				we.contentW, we.contentH = cw, ch
 				contentChanged = true
